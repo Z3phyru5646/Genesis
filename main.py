@@ -9,12 +9,18 @@ def spawn_agents(world, count):
     """Drops the initial population onto walkable tiles."""
     agents = []
     for i in range(count):
-        # Keep picking random spots until we find dry land
         while True:
             rx = random.randint(0, world.width - 1)
             ry = random.randint(0, world.height - 1)
+            # Make sure they spawn on dry, flat land
             if world.grid[rx][ry].is_walkable():
-                agents.append(Agent(agent_id=i, x=rx, y=ry))
+                # Let's bump this up to 20 tracked subjects!
+                if i < 20:
+                    agent_color = (255, 50, 200) # Neon Pink Tracker
+                else:
+                    agent_color = (255, 255, 255) # Standard White
+                    
+                agents.append(Agent(agent_id=i, x=rx, y=ry, color=agent_color))
                 break
     return agents
 
@@ -23,7 +29,6 @@ def main():
     world = World()
     
     print("Spawning Generation Zero...")
-    # Spawn 200 autonomous agents
     population = spawn_agents(world, 200)
     
     renderer = Renderer(world)
@@ -41,16 +46,16 @@ def main():
         # 1. Update the world physics (food growth)
         world.step()
         
-        # 2. Update all agent brains and remove the dead ones (Natural Selection)
+        # 2. Update all agent brains and remove the dead ones
         for agent in population:
             agent.step(world)
         population = [a for a in population if a.alive]
         
         # 3. Paint the new state to the screen
-        renderer.draw(population) # We now pass the population to the renderer
+        renderer.draw(population)
         
-        # Cap the framerate
-        renderer.clock.tick(8)
+        # 4. Slow down time so we can observe the radar blips
+        renderer.clock.tick(10) 
         
     pygame.quit()
 

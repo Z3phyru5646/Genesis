@@ -6,13 +6,14 @@ class Agent:
     The physical embodiment of our digital lifeform.
     Tracks location, health, metabolism, and houses the brain.
     """
-    def __init__(self, agent_id, x, y):
+    def __init__(self, agent_id, x, y, color=(255, 255, 255)):
         self.id = agent_id
         self.x = x
         self.y = y
+        self.color = color  # Save the color to the body
         
         # Biological state
-        self.hunger = 0.0      # 0 is full, 100 is starving
+        self.hunger = 0.0      
         self.health = 100.0
         self.alive = True
         
