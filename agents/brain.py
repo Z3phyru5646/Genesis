@@ -1,10 +1,11 @@
 # agents/brain.py
 import random
+import math
 
 class UtilityBrain:
     """
     The System 1 subconscious brain. 
-    Handles basic survival and processes social metrics during encounters.
+    Handles survival scoring and manages trust-driven tribal grouping mechanics.
     """
     def __init__(self, body):
         self.body = body 
@@ -18,8 +19,7 @@ class UtilityBrain:
         else:
             self.body.memory.forget_food(self.body.x, self.body.y)
             
-        # 2. SOCIAL PERCEPTION (New)
-        # Scan the current tile for any other living agents
+        # 2. SOCIAL PERCEPTION & LEDGER UPDATES
         for other in population:
             if other.id != self.body.id and other.x == self.body.x and other.y == self.body.y:
                 self._process_social_encounter(other, current_cell)
@@ -27,47 +27,79 @@ class UtilityBrain:
         # 3. UTILITY SCORING
         score_eat = 0
         score_seek = 0
+        score_tribe = 0
         score_wander = 0
         
+        # Action A: Consume resources on current tile
         if current_cell.food_level > 1.0:
             score_eat = self.body.hunger * 2.0 
             
         if current_cell.food_level <= 1.0:
+            # Action B: Base exploration drive
             score_wander = 30 + (self.body.hunger * 0.5)
             
+            # Action C: Target known food from memory bank
             self.known_target = self.body.memory.recall_closest_food(self.body.x, self.body.y)
             if self.known_target:
                 score_seek = 40 + (self.body.hunger * 1.5)
+                
+            # Action D: Form packs with trusted allies (The Tribe Mechanic)
+            # We look for a trusted friend within a view radius of 15 tiles
+            self.trusted_ally = self._find_nearby_trusted_ally(population, view_distance=15)
+            if self.trusted_ally:
+                # Social clustering instinct is highest when healthy and fed.
+                # As hunger rises, the urge to stay with the pack decays.
+                score_tribe = 55 - (self.body.hunger * 0.4)
+                score_tribe = max(0, score_tribe)
 
         # 4. EXECUTION
-        best_action = max(score_eat, score_seek, score_wander)
+        best_action = max(score_eat, score_seek, score_tribe, score_wander)
         
         if best_action == score_eat:
             self._act_eat(current_cell)
         elif best_action == score_seek:
             target_x, target_y = self.known_target
             self._act_move_towards(world, target_x, target_y)
+        elif best_action == score_tribe:
+            # Navigate closer to our trusted partner
+            self._act_move_towards(world, self.trusted_ally.x, self.trusted_ally.y)
         else:
             self._act_wander(world)
             
     def _process_social_encounter(self, other, cell):
         """Evaluates a face-to-face encounter and records it in the ledger."""
-        # Initialize the relationship data profile if this is a first meeting
         if other.id not in self.body.social_ledger:
             self.body.social_ledger[other.id] = {"trust": 10.0, "fear": 0.0}
             
         relation = self.body.social_ledger[other.id]
         
-        # Resource Scarcity check: are we competing for survival?
         if cell.food_level < 2.0 and (self.body.hunger > 50 or other.hunger > 50):
-            # Aggressive friction drops trust and raises panic/fear
+            # Resource friction drops trust and increases fear
             relation["trust"] = max(0.0, relation["trust"] - 5.0)
             relation["fear"] = min(100.0, relation["fear"] + 4.0)
         else:
-            # Peaceful coexistence increases familiarity and trust
-            relation["trust"] = min(100.0, relation["trust"] + 1.0)
-            # Fear naturally decays slightly when things are stable
+            # Coexisting peacefully raises trust metrics
+            relation["trust"] = min(100.0, relation["trust"] + 1.5)
             relation["fear"] = max(0.0, relation["fear"] - 0.5)
+
+    def _find_nearby_trusted_ally(self, population, view_distance):
+        """Scans the local environment for an active agent with established high trust status."""
+        best_ally = None
+        max_trust = 40.0  # Baseline threshold required to be tracked as a true ally
+        
+        for other in population:
+            if other.id == self.body.id or not other.alive:
+                continue
+                
+            dist = math.hypot(other.x - self.body.x, other.y - self.body.y)
+            if dist <= view_distance:
+                if other.id in self.body.social_ledger:
+                    trust_level = self.body.social_ledger[other.id]["trust"]
+                    if trust_level > max_trust:
+                        max_trust = trust_level
+                        best_ally = other
+                        
+        return best_ally
 
     def _act_eat(self, cell):
         bite_size = min(cell.food_level, 5.0)
