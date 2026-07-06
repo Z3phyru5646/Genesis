@@ -1,5 +1,6 @@
 # agents/entity.py
 from agents.brain import UtilityBrain
+from agents.memory import SpatialMemory
 
 class Agent:
     """
@@ -19,6 +20,7 @@ class Agent:
         
         # The cognitive engine
         self.brain = UtilityBrain(self)
+        self.memory = SpatialMemory()
         
     def step(self, world):
         """Called every single frame by the master loop."""
