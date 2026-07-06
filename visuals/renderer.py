@@ -5,7 +5,8 @@ from core.config import Config
 class Renderer:
     """
     Handles all the visual heavy lifting. 
-    Renders the world state into a high-res, topological satellite map.
+    Renders the world state into a high-res, topological satellite map,
+    and now tracks our digital lifeforms.
     """
     def __init__(self, world):
         self.world = world
@@ -16,7 +17,7 @@ class Renderer:
         self.height = Config.WORLD_HEIGHT * Config.CELL_SIZE
         
         # Initialize fullscreen borderless mode
-        # SCALED ensures the 1600x900 grid stretches nicely to your exact screen size
+        # SCALED ensures the grid stretches nicely to your exact screen size
         self.screen = pygame.display.set_mode(
             (self.width, self.height), 
             pygame.FULLSCREEN | pygame.SCALED
@@ -26,10 +27,11 @@ class Renderer:
         # Lock the framerate so it doesn't run infinitely fast
         self.clock = pygame.time.Clock()
         
-    def draw(self):
-        """Wipes the screen and redraws the current world state."""
+    def draw(self, population):
+        """Wipes the screen and redraws the current world state and agents."""
         self.screen.fill(Config.COLOR_BG)
         
+        # 1. DRAW THE TERRAIN
         # Iterate over the entire grid
         for x in range(self.world.width):
             for y in range(self.world.height):
@@ -58,6 +60,18 @@ class Renderer:
                     else:
                         # Barren dirt
                         pygame.draw.rect(self.screen, (30, 30, 35), rect)
+                        
+        # 2. DRAW THE AGENTS (Generation Zero)
+        for agent in population:
+            # We want the agent exactly in the center of the grid tile
+            center_x = int(agent.x * Config.CELL_SIZE + (Config.CELL_SIZE / 2))
+            center_y = int(agent.y * Config.CELL_SIZE + (Config.CELL_SIZE / 2))
+            
+            # Make the agent a bit smaller than the tile itself
+            radius = int(Config.CELL_SIZE / 2.5)
+            
+            # Draw a crisp white circle representing autonomous life
+            pygame.draw.circle(self.screen, (255, 255, 255), (center_x, center_y), radius)
                         
         # Blast the updated frame to the monitor
         pygame.display.flip()

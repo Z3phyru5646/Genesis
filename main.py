@@ -1,40 +1,57 @@
 # main.py
 import pygame
+import random
 from core.world import World
 from visuals.renderer import Renderer
+from agents.entity import Agent
+
+def spawn_agents(world, count):
+    """Drops the initial population onto walkable tiles."""
+    agents = []
+    for i in range(count):
+        # Keep picking random spots until we find dry land
+        while True:
+            rx = random.randint(0, world.width - 1)
+            ry = random.randint(0, world.height - 1)
+            if world.grid[rx][ry].is_walkable():
+                agents.append(Agent(agent_id=i, x=rx, y=ry))
+                break
+    return agents
 
 def main():
-    """
-    The main heartbeat of the simulation.
-    Initializes the engine, runs the continuous update loop, and handles user inputs.
-    """
     print("Initializing Genesis World Generation...")
     world = World()
-    renderer = Renderer(world)
     
+    print("Spawning Generation Zero...")
+    # Spawn 200 autonomous agents
+    population = spawn_agents(world, 200)
+    
+    renderer = Renderer(world)
     running = True
     print("Simulation started. Press 'ESC' to exit.")
     
     while running:
-        # Event listener loop
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 running = False
-            # Our kill-switch so we don't get trapped in fullscreen mode
             elif event.type == pygame.KEYDOWN:
                 if event.key == pygame.K_ESCAPE:
                     running = False
                 
-        # 1. Update the world physics (food growth, weather, etc.)
+        # 1. Update the world physics (food growth)
         world.step()
         
-        # 2. Paint the new state to the screen
-        renderer.draw()
+        # 2. Update all agent brains and remove the dead ones (Natural Selection)
+        for agent in population:
+            agent.step(world)
+        population = [a for a in population if a.alive]
         
-        # 3. Cap the framerate at 30 FPS to save CPU overhead for the AI agents later
-        renderer.clock.tick(30)
+        # 3. Paint the new state to the screen
+        renderer.draw(population) # We now pass the population to the renderer
         
-    # Clean up and close the window safely when the loop breaks
+        # Cap the framerate
+        renderer.clock.tick(8)
+        
     pygame.quit()
 
 if __name__ == "__main__":
