@@ -5,31 +5,38 @@ from core.world import World
 from visuals.renderer import Renderer
 from agents.entity import Agent
 
-def spawn_agents(world, count):
-    """Drops the initial population onto walkable tiles."""
+def spawn_agents(world, count, cluster_count=5):
+    """Spawns agents in concentrated tribal groups to simulate realistic settlement expansion."""
     agents = []
-    for i in range(count):
-        while True:
-            rx = random.randint(0, world.width - 1)
-            ry = random.randint(0, world.height - 1)
-            # Make sure they spawn on dry, flat land
-            if world.grid[rx][ry].is_walkable():
-                # Let's bump this up to 20 tracked subjects!
-                if i < 20:
-                    agent_color = (255, 50, 200) # Neon Pink Tracker
-                else:
-                    agent_color = (255, 255, 255) # Standard White
+    agents_per_cluster = count // cluster_count
+    
+    for _ in range(cluster_count):
+        # Establish a central hub point for the colony cluster
+        center_x = random.randint(10, world.width - 11)
+        center_y = random.randint(10, world.height - 11)
+        
+        spawned_in_cluster = 0
+        while spawned_in_cluster < agents_per_cluster:
+            # Distribute population within a localized radius around the hub
+            rx = center_x + random.randint(-5, 5)
+            ry = center_y + random.randint(-5, 5)
+            
+            if 0 <= rx < world.width and 0 <= ry < world.height:
+                if world.grid[rx][ry].is_walkable():
+                    agent_id = len(agents)
+                    color = (255, 50, 200) if agent_id < 20 else (255, 255, 255)
                     
-                agents.append(Agent(agent_id=i, x=rx, y=ry, color=agent_color))
-                break
+                    agents.append(Agent(agent_id=agent_id, x=rx, y=ry, color=color))
+                    spawned_in_cluster += 1
+                    
     return agents
 
 def main():
     print("Initializing Genesis World Generation...")
     world = World()
     
-    print("Spawning Generation Zero...")
-    population = spawn_agents(world, 200)
+    print("Spawning Generation Zero into Tribal Clusters...")
+    population = spawn_agents(world, 200, cluster_count=5)
     
     renderer = Renderer(world)
     running = True
@@ -43,18 +50,16 @@ def main():
                 if event.key == pygame.K_ESCAPE:
                     running = False
                 
-        # 1. Update the world physics (food growth)
         world.step()
         
-        # 2. Update all agent brains and remove the dead ones
+        # Run agent biological updates and pass total population data for social tracking
         for agent in population:
-            agent.step(world)
+            agent.step(world, population) # Added population argument here
+            
+        # Clean up dead entities
         population = [a for a in population if a.alive]
         
-        # 3. Paint the new state to the screen
         renderer.draw(population)
-        
-        # 4. Slow down time so we can observe the radar blips
         renderer.clock.tick(10) 
         
     pygame.quit()

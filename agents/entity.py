@@ -5,31 +5,37 @@ from agents.memory import SpatialMemory
 class Agent:
     """
     The physical embodiment of our digital lifeform.
-    Tracks location, health, metabolism, and houses the brain.
+    Tracks location, health, metabolism, and houses social/spatial memory.
     """
     def __init__(self, agent_id, x, y, color=(255, 255, 255)):
         self.id = agent_id
         self.x = x
         self.y = y
-        self.color = color  # Save the color to the body
+        self.color = color  
         
-        # Biological state
+        # Biological vital signs
         self.hunger = 0.0      
         self.health = 100.0
         self.alive = True
         
-        # The cognitive engine
-        self.brain = UtilityBrain(self)
+        # Hippocampus: Tracks map data
         self.memory = SpatialMemory()
         
-    def step(self, world):
-        """Called every single frame by the master loop."""
-        if not self.alive: return
+        # New: Social Memory Bank
+        # Structure: { other_agent_id: {"trust": float, "fear": float} }
+        self.social_ledger = {}
         
-        # Metabolism: Agents naturally get hungry over time
+        self.brain = UtilityBrain(self)
+        
+    def step(self, world, population):
+        """Called every single frame by the master simulation loop."""
+        if not self.alive: 
+            return
+        
+        # Burn calories over time
         self.hunger += 1.0 
         
-        # Starvation penalty: Take damage if hunger maxes out
+        # Starvation mechanics
         if self.hunger >= 100:
             self.hunger = 100
             self.health -= 2.0
@@ -38,5 +44,5 @@ class Agent:
             self.alive = False
             return
             
-        # If alive, let the brain observe the world and make a decision
-        self.brain.decide_and_act(world)
+        # Run cognitive loops using environmental and social data
+        self.brain.decide_and_act(world, population)
