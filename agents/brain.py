@@ -5,7 +5,7 @@ import math
 class UtilityBrain:
     """
     The System 1 subconscious brain. 
-    Manages survival metrics, tribal flocking, flight vectors, and linguistic information sharing.
+    Manages survival, tribal flocking, language sharing, flight vectors, and predatory combat.
     """
     def __init__(self, body):
         self.body = body 
@@ -29,6 +29,7 @@ class UtilityBrain:
         score_seek = 0
         score_tribe = 0
         score_flee = 0
+        score_attack = 0
         score_wander = 0
         
         if current_cell.food_level > 1.0:
@@ -46,13 +47,21 @@ class UtilityBrain:
                 score_tribe = 55 - (self.body.hunger * 0.4)
                 score_tribe = max(0, score_tribe)
 
-            self.scary_threat = self._find_nearby_feared_threat(population, view_distance=8)
+            # SCANNERS: Look for threats
+            self.scary_threat = self._find_nearby_feared_threat(population, view_distance=10)
             if self.scary_threat:
                 threat_relation = self.body.social_ledger[self.scary_threat.id]
-                score_flee = 50 + (threat_relation["fear"] * 1.2)
+                
+                # THE LAW OF THE JUNGLE: Desperation overrides fear
+                if self.body.hunger > 75.0:
+                    # Starving: Turn aggressive and hunt the enemy for survival
+                    score_attack = self.body.hunger * 1.5 + (threat_relation["fear"] * 0.5)
+                else:
+                    # Well-fed: Stick to standard flight response
+                    score_flee = 50 + (threat_relation["fear"] * 1.2)
 
         # 4. EXECUTION
-        best_action = max(score_eat, score_seek, score_tribe, score_flee, score_wander)
+        best_action = max(score_eat, score_seek, score_tribe, score_flee, score_attack, score_wander)
         
         if best_action == score_eat:
             self._act_eat(current_cell)
@@ -61,6 +70,8 @@ class UtilityBrain:
             self._act_move_towards(world, target_x, target_y)
         elif best_action == score_tribe:
             self._act_move_towards(world, self.trusted_ally.x, self.trusted_ally.y)
+        elif best_action == score_attack:
+            self._act_attack(world, self.scary_threat)
         elif best_action == score_flee:
             self._act_move_away_from(world, self.scary_threat.x, self.scary_threat.y)
         else:
@@ -80,12 +91,9 @@ class UtilityBrain:
             relation["trust"] = min(100.0, relation["trust"] + 1.5)
             relation["fear"] = max(0.0, relation["fear"] - 0.5)
 
-            # NEW: THE DAWN OF LANGUAGE (Memory Exchange)
-            # If mutual trust is established, sync their global spatial maps
+            # THE DAWN OF LANGUAGE (Memory Exchange from Path A)
             if relation["trust"] > 50.0:
-                # Union their set of known food coordinates into our own memory bank
                 self.body.memory.known_food_sources.update(other.memory.known_food_sources)
-                # Ensure the data transfer is mutual
                 other.memory.known_food_sources.update(self.body.memory.known_food_sources)
 
     def _find_nearby_trusted_ally(self, population, view_distance):
@@ -117,6 +125,27 @@ class UtilityBrain:
                         max_fear = fear_level
                         worst_threat = other
         return worst_threat
+
+    def _act_attack(self, world, target):
+        """Predatory behavior: close distance and extract resources via force."""
+        dist = math.hypot(target.x - self.body.x, target.y - self.body.y)
+        
+        # If physically adjacent (melee range), strike!
+        if dist < 1.5:
+            damage = 15.0
+            target.health -= damage
+            # Steal calories (cannibalism/theft)
+            self.body.hunger = max(0, self.body.hunger - damage)
+            
+            # Massive social penalty: The victim now fears the attacker completely
+            if self.body.id not in target.social_ledger:
+                target.social_ledger[self.body.id] = {"trust": 0.0, "fear": 100.0}
+            else:
+                target.social_ledger[self.body.id]["trust"] = 0.0
+                target.social_ledger[self.body.id]["fear"] = 100.0
+        else:
+            # Not close enough yet, chase them down
+            self._act_move_towards(world, target.x, target.y)
 
     def _act_eat(self, cell):
         bite_size = min(cell.food_level, 5.0)
