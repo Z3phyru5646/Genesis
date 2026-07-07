@@ -11,13 +11,21 @@ def spawn_agents(world, count, cluster_count=5):
     agents_per_cluster = count // cluster_count
     
     for _ in range(cluster_count):
-        # Establish a central hub point for the colony cluster
-        center_x = random.randint(10, world.width - 11)
-        center_y = random.randint(10, world.height - 11)
+        # NEW: Ensure the tribe's center is actually on dry land first!
+        valid_center = False
+        while not valid_center:
+            center_x = random.randint(10, world.width - 11)
+            center_y = random.randint(10, world.height - 11)
+            if world.grid[center_x][center_y].is_walkable():
+                valid_center = True
         
         spawned_in_cluster = 0
-        while spawned_in_cluster < agents_per_cluster:
-            # Distribute population within a localized radius around the hub
+        attempts = 0  # NEW: The fail-safe kill switch
+        
+        # If it tries 200 times and fails (e.g. tiny island), break the loop so it doesn't freeze
+        while spawned_in_cluster < agents_per_cluster and attempts < 200:
+            attempts += 1
+            
             rx = center_x + random.randint(-5, 5)
             ry = center_y + random.randint(-5, 5)
             
