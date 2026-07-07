@@ -47,13 +47,13 @@ class UtilityBrain:
                 score_tribe = 55 - (self.body.hunger * 0.4)
                 score_tribe = max(0, score_tribe)
 
-            # SCANNERS: Look for threats
+            # SCANNERS: Look for threats in local vicinity
             self.scary_threat = self._find_nearby_feared_threat(population, view_distance=10)
             if self.scary_threat:
                 threat_relation = self.body.social_ledger[self.scary_threat.id]
                 
-                # THE LAW OF THE JUNGLE: Desperation overrides fear
-                if self.body.hunger > 75.0:
+                # THE LAW OF THE JUNGLE: Read dynamic desperation threshold from the world state
+                if self.body.hunger > world.desperation_threshold:
                     # Starving: Turn aggressive and hunt the enemy for survival
                     score_attack = self.body.hunger * 1.5 + (threat_relation["fear"] * 0.5)
                 else:

@@ -31,13 +31,15 @@ class Cell:
             self.food_level = min(self.food_level, Config.MAX_FOOD_PER_CELL)
 
 class World:
-    """The master physics and terrain engine."""
-    def __init__(self):
-        self.width = Config.WORLD_WIDTH
-        self.height = Config.WORLD_HEIGHT
+    def __init__(self, width=80, height=60):
+        self.width = width
+        self.height = height
         
-        # Build the blank grid first
-        self.grid = [[Cell(x, y) for y in range(self.height)] for x in range(self.width)]
+        # New Global Hyperparameter Hooks initialized to defaults
+        self.regrowth_rate = 1.0       # Multiplier for food replenishment
+        self.desperation_threshold = 75.0 # Hunger level where violence unlocks
+        
+        self.grid = [[Cell(x, y) for y in range(height)] for x in range(width)]
         self._generate_terrain()
 
     def _generate_terrain(self):
@@ -61,7 +63,9 @@ class World:
                     cell.food_level = normalized_food
 
     def step(self):
-        """The heartbeat of the world. Called every single frame."""
-        for x in range(self.width):
-            for y in range(self.height):
-                self.grid[x][y].regrow_resources()
+        """Processes a single global tick for environment metrics."""
+        for row in self.grid:
+            for cell in row:
+                if cell.is_walkable():
+                    # Use our dynamic regrowth hyperparameter hook here
+                    cell.food_level = min(100.0, cell.food_level + (0.05 * self.regrowth_rate))
